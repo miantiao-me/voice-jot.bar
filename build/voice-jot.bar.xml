@@ -1,0 +1,73 @@
+<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.1"
+  description="Dictate in English and Chinese with on-device speech recognition and personal vocabulary."
+  category="productivity" icon="ri:mic-line" keep-alive="true" overlay="true" open-mode="flyout" material="solid"
+  homepage="https://github.com/miantiao-me/voice-jot.bar" license="Apache-2.0">
+  <locale lang="zh-Hans" title="声笺" description="在本机听写中文和英文，可添加热词、启用行业词库并按需纠错。" />
+  <permissions>
+    <microphone />
+    <text-input />
+    <network origin="https://esm.sh" />
+    <network origin="https://cdn.jsdelivr.net" />
+    <network origin="https://hf-mirror.com" />
+    <network origin="https://huggingface.co" />
+    <network origin="https://us.aws.cdn.hf.co" />
+    <network origin="https://cas-bridge.xethub.hf.co" />
+    <network origin="{{ inputs.baseUrl }}" from-url="true" />
+  </permissions>
+  <inputs>
+    <input name="shortcut" type="shortcut" label="Hold to talk" default="" placeholder="CmdOrCtrl+Shift+D"
+           help="Release to insert text in supported fields. Otherwise, copy it from Voice Jot. Global shortcuts require Plus.">
+      <locale lang="zh-Hans" label="按住说话" help="松开后写入支持的输入框，也可在声笺复制。全局快捷键需要 Plus。" />
+      <option value="Fn" label="Fn / Globe"><locale lang="zh-Hans" label="Fn / 地球键" /></option>
+      <option value="RightAlt" label="Right Option / Alt"><locale lang="zh-Hans" label="右 Option / Alt" /></option>
+      <option value="RightCtrl" label="Right Ctrl"><locale lang="zh-Hans" label="右 Ctrl" /></option>
+    </input>
+    <input name="historyLimit" type="integer" default="100" label="Recent transcripts"
+           help="Keep up to 500 results on this device. Lowering the limit deletes older entries. Set to 0 to clear and disable history.">
+      <locale lang="zh-Hans" label="保留最近几条听写" help="仅保存在本机，最多 500 条。调低会删除较早记录，设为 0 会清空并停止保存。" />
+    </input>
+    <input name="correction" type="bool" label="Correct transcription errors" default="false"
+           help="Sends the final transcript, relevant hotwords and instructions to your API. Your provider may charge for each request.">
+      <locale lang="zh-Hans" label="纠正识别错误" help="将最终文本、相关热词和纠错提示词发送至下方接口。服务商可能按请求收取费用。" />
+    </input>
+    <input name="correctionPrompt" type="string" multiline="true" label="Correction instructions" placeholder="Keep product names in English."
+           help="Appended to the correction rules only. Leave blank for defaults.">
+      <locale lang="zh-Hans" label="纠错提示词" placeholder="保留产品名的英文拼写。"
+              help="仅追加到默认纠错规则后。留空使用默认规则。" />
+    </input>
+    <input name="extractionPrompt" type="string" multiline="true" label="Hotword extraction instructions" placeholder="Prioritize product names and project acronyms."
+           help="Appended only when extracting hotwords. Leave blank for defaults.">
+      <locale lang="zh-Hans" label="热词提取提示词" placeholder="优先提取产品名和项目缩写。"
+              help="仅追加到默认热词提取规则后。留空使用默认规则。" />
+    </input>
+    <input name="baseUrl" type="string" label="OpenAI-compatible API base URL" default="https://api.openai.com/v1"
+           help="Use HTTPS or a local service such as http://127.0.0.1:11434/v1.">
+      <locale lang="zh-Hans" label="OpenAI 兼容接口地址" help="请使用 HTTPS 或本机服务，如 http://127.0.0.1:11434/v1。" />
+    </input>
+    <input name="model" type="string" label="AI model" default="gpt-5-mini">
+      <locale lang="zh-Hans" label="AI 模型" />
+    </input>
+    <input name="apiKey" type="secret" label="API key" help="Leave blank for services that do not require a key.">
+      <locale lang="zh-Hans" label="API 密钥" help="无需认证的本机服务可留空。" />
+    </input>
+    <input name="thinkingMode" type="select" label="Reasoning" default="auto" help="Auto disables or reduces reasoning for recognized models.">
+      <locale lang="zh-Hans" label="思考模式" help="自动模式会尝试关闭已知模型的思考，或降低推理强度。" />
+      <option value="auto" label="Auto"><locale lang="zh-Hans" label="自动" /></option>
+      <option value="keep" label="Model default"><locale lang="zh-Hans" label="保持模型默认" /></option>
+      <option value="reasoning_effort_none" label="Off · reasoning_effort=none"><locale lang="zh-Hans" label="关闭 · reasoning_effort=none" /></option>
+      <option value="reasoning_effort_minimal" label="Minimal · reasoning_effort=minimal"><locale lang="zh-Hans" label="最低 · reasoning_effort=minimal" /></option>
+      <option value="enable_thinking_false" label="Off · enable_thinking=false"><locale lang="zh-Hans" label="关闭 · enable_thinking=false" /></option>
+      <option value="thinking_disabled" label="Off · thinking.type=disabled"><locale lang="zh-Hans" label="关闭 · thinking.type=disabled" /></option>
+      <option value="vllm_no_think" label="Off · vLLM"><locale lang="zh-Hans" label="关闭 · vLLM" /></option>
+      <option value="ollama_no_think" label="Off · Ollama"><locale lang="zh-Hans" label="关闭 · Ollama" /></option>
+    </input>
+  </inputs>
+  <selection-actions>
+    <action id="add-hotword" title="Add Hotword" icon="ri:book-add-line" min-length="1" max-length="64" match="any" pattern="^[^\r\n]+$" present="popover">
+      <locale lang="zh-Hans" title="添加热词" />
+    </action>
+  </selection-actions>
+  <script apis="app clipboard localStorage shortcut match-media caches crypto" workload="compute"><![CDATA[
+__WORKER__
+]]></script>
+</bar>
