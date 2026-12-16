@@ -5,12 +5,12 @@ import { beforeEach, test, vi } from "vite-plus/test";
 import { loadAssets } from "../src/assets.ts";
 
 vi.mock("https://esm.sh/@sherpaw/asr@0.3.0?bundle&target=es2022", () => ({
-  createOnlineRecognizer: vi.fn(),
+  createOnlineRecognizer: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 vi.mock("https://esm.sh/@sherpaw/asr@0.3.0/dist/asr-B3QtWJoU.js?bundle&target=es2022", () => ({
-  default: vi.fn(),
+  default: vi.fn<(...args: unknown[]) => unknown>(),
 }));
-vi.mock("../src/assets.ts", () => ({ loadAssets: vi.fn() }));
+vi.mock("../src/assets.ts", () => ({ loadAssets: vi.fn<(...args: unknown[]) => unknown>() }));
 
 const data = new TextEncoder().encode("abc▁星 15\n▁河 16\n▁the 17\n▁， 18\n▁星河 19\n");
 const assets = {
@@ -21,27 +21,27 @@ const assets = {
     { filename: "/tokens.txt", start: 3, end: data.length },
   ],
 };
-const mount = vi.fn();
+const mount = vi.fn<(dir: string, name: string, bytes: Uint8Array) => void>();
 const options = {
   zh: true,
   hotwords: [{ word: "星河", weight: 2 }],
   signal: new AbortController().signal,
-  progress: vi.fn(),
+  progress: vi.fn<(value: number) => void>(),
 };
 const stream = {
   handle: 1,
-  acceptWaveform: vi.fn(),
-  inputFinished: vi.fn(),
-  free: vi.fn(),
+  acceptWaveform: vi.fn<(sampleRate: number, samples: Float32Array) => void>(),
+  inputFinished: vi.fn<() => void>(),
+  free: vi.fn<() => void>(),
 };
 const recognizer = {
-  createStream: vi.fn(() => stream),
-  isReady: vi.fn(() => false),
-  decode: vi.fn(),
-  getResult: vi.fn(() => ({ text: "" })),
-  isEndpoint: vi.fn(() => false),
-  reset: vi.fn(),
-  free: vi.fn(),
+  createStream: vi.fn<() => typeof stream>(() => stream),
+  isReady: vi.fn<() => boolean>(() => false),
+  decode: vi.fn<() => void>(),
+  getResult: vi.fn<() => { text: string }>(() => ({ text: "" })),
+  isEndpoint: vi.fn<() => boolean>(() => false),
+  reset: vi.fn<() => void>(),
+  free: vi.fn<() => void>(),
 };
 
 beforeEach(() => {
@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadAssets).mockResolvedValue(assets);
   vi.mocked(createModule).mockImplementation(async ({ instantiateWasm }) => {
-    const receive = vi.fn();
+    const receive = vi.fn<(instance: WebAssembly.Instance, mod: WebAssembly.Module) => void>();
     instantiateWasm({}, receive);
     assert.ok(receive.mock.calls[0][0] instanceof WebAssembly.Instance);
     assert.ok(receive.mock.calls[0][1] instanceof WebAssembly.Module);

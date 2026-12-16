@@ -34,11 +34,18 @@ export function brand() {
 
 function keys(state: ViewState) {
   const t = translate(state.zh);
+  const platform = typeof $metrix === "object" ? $metrix.platform : undefined;
+  const mac = platform === "darwin";
+  const known = mac || platform === "windows" || platform === "linux";
   const names: Record<string, string> = {
     Fn: t("Fn / Globe", "Fn / 地球键"),
-    RightAlt: t("Right Option / Alt", "右 Option / Alt"),
+    RightAlt: mac
+      ? t("Right Option", "右 Option")
+      : known
+        ? t("Right Alt", "右 Alt")
+        : t("Right Option / Alt", "右 Option / Alt"),
     RightCtrl: t("Right Ctrl", "右 Ctrl"),
-    CmdOrCtrl: "⌘ / Ctrl",
+    CmdOrCtrl: mac ? "⌘" : known ? "Ctrl" : "⌘ / Ctrl",
   };
   const parts = state.shortcut.split("+");
   return row(
@@ -255,6 +262,7 @@ export function detailView(state: ViewState, actions: Actions, note: Note) {
       text(outcomeLabel(note.outcome, state.zh) + " · " + noteTime(note.at, state.zh), {
         ...line,
         fontSize: 12,
+        fontFeatures: "tnum",
         textColor: "textMuted",
       }),
       tool("delete-bin-line", t("Clear", "清空"), () =>
@@ -305,5 +313,6 @@ export function noteConfirmDialog(state: ViewState, actions: Actions) {
         else actions.navigate({ kind: "detail", note: page.note });
       }
     },
+    true,
   );
 }

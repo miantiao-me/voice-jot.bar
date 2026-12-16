@@ -6,8 +6,8 @@ import { matchTerms } from "../src/vocabulary-match.ts";
 import { parseEntries } from "../src/vocabulary.ts";
 
 vi.mock("https://esm.sh/xsai@1.0.0-beta.10?bundle&target=es2022", () => ({
-  chat: vi.fn(() => async () => ({})),
-  streamText: vi.fn(),
+  chat: vi.fn<(...args: unknown[]) => unknown>(() => async () => ({})),
+  streamText: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 
 const options = {

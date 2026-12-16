@@ -1,5 +1,5 @@
-import type { Actions, ViewState } from "./view-model.ts";
 import { button, fraction, h, icon, line, row, text, theme, translate } from "./ui.ts";
+import type { Actions, ViewState } from "./view-model.ts";
 
 function levelMeter(state: ViewState) {
   const percent = Math.round(fraction(state.levels.at(-1) ?? 0) * 100);

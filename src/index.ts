@@ -157,7 +157,7 @@ async function start() {
   scheme?.addEventListener("change", invalidate);
   const locale = await $metrix.system("app.locale").catch(() => navigator.language);
   if (!live) return;
-  state.zh = /^zh(?:$|-(?:hans|cn|sg)(?:-|$))/i.test(locale);
+  state.zh = /^zh(?:$|[-_](?:hans|cn|sg)(?:[-_]|$))/i.test(locale);
   vocabulary.restore();
   notes.restore();
   if (settings.historyLimit !== undefined) notes.limit(settings.historyLimit);

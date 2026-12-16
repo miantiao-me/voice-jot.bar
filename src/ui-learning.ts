@@ -1,4 +1,3 @@
-import type { Actions, ViewState } from "./view-model.ts";
 import {
   body,
   button,
@@ -13,6 +12,7 @@ import {
   translate,
   type Node,
 } from "./ui.ts";
+import type { Actions, ViewState } from "./view-model.ts";
 
 export function learningConsentDialog(state: ViewState, actions: Actions) {
   const { page } = state;

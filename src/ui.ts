@@ -93,13 +93,13 @@ export const rowAction = {
   hover: { textColor: "text" },
 };
 
-export function tool(name: string, label: string, click: () => void, tooltip?: string) {
+export function tool(name: string, label: string, click: () => void, tooltip = label) {
   return h(
     "ButtonBase",
     {
       ...interactive,
       label,
-      ...(tooltip && { tooltip }),
+      tooltip,
       hover: { background: "text/9", textColor: "text" },
       pressed: { background: "text/16", textColor: "text" },
       width: 28,
@@ -179,16 +179,84 @@ export function confirm(
   message: string,
   verb: string,
   resolve: (ok: boolean) => void,
+  danger = false,
 ) {
-  return h("AlertDialog", {
-    open: true,
-    title,
-    message,
-    // The host makes the last button the default on Enter.
-    buttons: [verb, zh ? "取消" : "Cancel"],
-    onAction: (index: number) => resolve(index === 0),
-    onDismiss: () => resolve(false),
-  });
+  const cancel = zh ? "取消" : "Cancel";
+  const confirmStyle = danger
+    ? {
+        background: "danger",
+        textColor: "accentText",
+        hover: { opacity: 0.88 },
+        pressed: { opacity: 0.74 },
+      }
+    : {
+        background: "accent",
+        textColor: "accentText",
+        hover: { background: "accentHover" },
+        pressed: { background: "accentPressed" },
+      };
+  return h(
+    "DialogBase",
+    {
+      key: "confirm-" + title,
+      open: true,
+      onOpenChange: (open: boolean) => {
+        if (!open) resolve(false);
+      },
+    },
+    h("Part", { name: "backdrop", background: "#00000066" }),
+    h(
+      "Part",
+      {
+        name: "panel",
+        role: "alertDialog",
+        label: title,
+        width: 336,
+        padding: 20,
+        gap: 10,
+        radius: 12,
+        background: "surface",
+        border: [1, "border"],
+        shortcuts: { Escape: () => resolve(false) },
+      },
+      text(title, { fontSize: 16, fontWeight: 600, wrap: true }),
+      text(message, { ...caption, fontSize: 13 }),
+      row(
+        { fillWidth: true, paddingTop: 8, gap: 8 },
+        h("Spacer"),
+        h(
+          "ButtonBase",
+          {
+            ...interactive,
+            label: cancel,
+            autoFocus: true,
+            padding: [7, 14],
+            minHeight: 32,
+            fontWeight: 600,
+            background: "surfaceHover",
+            border: [1, "border"],
+            hover: { background: "surfacePressed", textColor: "text" },
+            pressed: { opacity: 0.78 },
+            onClick: () => resolve(false),
+          },
+          text(cancel, line),
+        ),
+        h(
+          "ButtonBase",
+          {
+            ...interactive,
+            label: verb,
+            padding: [7, 14],
+            minHeight: 32,
+            fontWeight: 600,
+            ...confirmStyle,
+            onClick: () => resolve(true),
+          },
+          text(verb, line),
+        ),
+      ),
+    ),
+  );
 }
 
 export const field = {

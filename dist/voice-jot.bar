@@ -1,4 +1,4 @@
-<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.1"
+<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.2"
   description="Dictate in English and Chinese with on-device speech recognition and personal vocabulary."
   category="productivity" icon="ri:mic-line" keep-alive="true" overlay="true" open-mode="flyout" material="solid"
   homepage="https://github.com/miantiao-me/voice-jot.bar" license="Apache-2.0">
@@ -67,6 +67,13 @@
       <locale lang="zh-Hans" title="添加热词" />
     </action>
   </selection-actions>
+  <docs>1. Open Voice Jot and download the on-device speech model (~183 MB) once for offline English and Chinese dictation.
+2. Open Privacy (shield icon) and allow Microphone access, then click Record in the panel to dictate and copy.
+3. To dictate into other apps, set a Hold to talk shortcut in Settings (Plus), allow Text Insertion, hold to speak, and release to insert.
+    <locale lang="zh-Hans">1. 打开声笺并下载一次本机语音模型（约 183 MB），之后即可离线听写中英文。
+2. 点击顶栏盾牌图标进入「隐私」允许麦克风权限，即可在面板点击「录音」听写并复制结果。
+3. 如需在其他应用中边说边写，请在设置中配置「按住说话」快捷键（需要 Plus）并允许写入文本，按住说话、松开即输。</locale>
+  </docs>
   <script apis="app clipboard localStorage shortcut match-media caches crypto" workload="compute"><![CDATA[
 import { createOnlineRecognizer } from "https://esm.sh/@sherpaw/asr@0.3.0?bundle&target=es2022";
 import createModule from "https://esm.sh/@sherpaw/asr@0.3.0/dist/asr-B3QtWJoU.js?bundle&target=es2022";
@@ -504,6 +511,7 @@ function queueOverlay(open) {
 	}) : overlay.close()).catch(() => {});
 }
 function level(samples) {
+	if (samples.length === 0) return 0;
 	let energy = 0;
 	for (const sample of samples) energy += sample * sample;
 	return Math.min(1, Math.sqrt(energy / samples.length) * 8);
@@ -1108,11 +1116,11 @@ var rowAction = {
 	padding: [10, 6],
 	hover: { textColor: "text" }
 };
-function tool(name, label, click, tooltip) {
+function tool(name, label, click, tooltip = label) {
 	return h("ButtonBase", {
 		...interactive,
 		label,
-		...tooltip && { tooltip },
+		tooltip,
 		hover: {
 			background: "text/9",
 			textColor: "text"
@@ -1188,15 +1196,74 @@ function transcriptScroll(content, followEnd = false) {
 		selectionColor: "selection"
 	}));
 }
-function confirm(zh, title, message, verb, resolve) {
-	return h("AlertDialog", {
+function confirm(zh, title, message, verb, resolve, danger = false) {
+	const cancel = zh ? "取消" : "Cancel";
+	const confirmStyle = danger ? {
+		background: "danger",
+		textColor: "accentText",
+		hover: { opacity: .88 },
+		pressed: { opacity: .74 }
+	} : {
+		background: "accent",
+		textColor: "accentText",
+		hover: { background: "accentHover" },
+		pressed: { background: "accentPressed" }
+	};
+	return h("DialogBase", {
+		key: "confirm-" + title,
 		open: true,
-		title,
-		message,
-		buttons: [verb, zh ? "取消" : "Cancel"],
-		onAction: (index) => resolve(index === 0),
-		onDismiss: () => resolve(false)
-	});
+		onOpenChange: (open) => {
+			if (!open) resolve(false);
+		}
+	}, h("Part", {
+		name: "backdrop",
+		background: "#00000066"
+	}), h("Part", {
+		name: "panel",
+		role: "alertDialog",
+		label: title,
+		width: 336,
+		padding: 20,
+		gap: 10,
+		radius: 12,
+		background: "surface",
+		border: [1, "border"],
+		shortcuts: { Escape: () => resolve(false) }
+	}, text(title, {
+		fontSize: 16,
+		fontWeight: 600,
+		wrap: true
+	}), text(message, {
+		...caption,
+		fontSize: 13
+	}), row({
+		fillWidth: true,
+		paddingTop: 8,
+		gap: 8
+	}, h("Spacer"), h("ButtonBase", {
+		...interactive,
+		label: cancel,
+		autoFocus: true,
+		padding: [7, 14],
+		minHeight: 32,
+		fontWeight: 600,
+		background: "surfaceHover",
+		border: [1, "border"],
+		hover: {
+			background: "surfacePressed",
+			textColor: "text"
+		},
+		pressed: { opacity: .78 },
+		onClick: () => resolve(false)
+	}, text(cancel, line)), h("ButtonBase", {
+		...interactive,
+		label: verb,
+		padding: [7, 14],
+		minHeight: 32,
+		fontWeight: 600,
+		...confirmStyle,
+		onClick: () => resolve(true)
+	}, text(verb, line)))));
 }
 var field = {
 	fillWidth: true,
@@ -1458,11 +1525,14 @@ function brand() {
 }
 function keys(state) {
 	const t = translate(state.zh);
+	const platform = typeof $metrix === "object" ? $metrix.platform : void 0;
+	const mac = platform === "darwin";
+	const known = mac || platform === "windows" || platform === "linux";
 	const names = {
 		Fn: t("Fn / Globe", "Fn / 地球键"),
-		RightAlt: t("Right Option / Alt", "右 Option / Alt"),
+		RightAlt: mac ? t("Right Option", "右 Option") : known ? t("Right Alt", "右 Alt") : t("Right Option / Alt", "右 Option / Alt"),
 		RightCtrl: t("Right Ctrl", "右 Ctrl"),
-		CmdOrCtrl: "⌘ / Ctrl"
+		CmdOrCtrl: mac ? "⌘" : known ? "Ctrl" : "⌘ / Ctrl"
 	};
 	const parts = state.shortcut.split("+");
 	return row({ gap: 4 }, ...parts.map((part) => h("Box", {
@@ -1638,6 +1708,7 @@ function detailView(state, actions, note) {
 	}, header(t("Transcript", "听写内容"), tool("arrow-left-line", t("Back", "返回"), back), text(outcomeLabel(note.outcome, state.zh) + " · " + noteTime(note.at, state.zh), {
 		...line,
 		fontSize: 12,
+		fontFeatures: "tnum",
 		textColor: "textMuted"
 	}), tool("delete-bin-line", t("Clear", "清空"), () => actions.navigate({
 		kind: "detail",
@@ -1670,7 +1741,7 @@ function noteConfirmDialog(state, actions) {
 				note: page.note
 			});
 		}
-	});
+	}, true);
 }
 // src/glossaries.ts
 var glossaries = [
@@ -2287,7 +2358,7 @@ function vocabularyEditor(state, actions, draft) {
 		label: entries,
 		autoFocus: personal,
 		value: draft.raw,
-		fontFamily: "monospace",
+		font: "monospace",
 		lineHeight: 1.5,
 		height: personal ? 202 : 158,
 		placeholder: t("Metrix.Bar\nGitHub", "星河智联\n林晓枫"),
@@ -2299,7 +2370,7 @@ function vocabularyEditor(state, actions, draft) {
 	}))), footer(!personal && draft.index < state.groups.length && tool("delete-bin-line", t("Delete Group", "删除分组"), remove), h("Spacer"), button(t("Save", "保存"), () => save(), {
 		icon: "check-line",
 		primary: true
-	})), prompt ? confirm(state.zh, ...prompts[prompt], confirmPrompt) : null);
+	})), prompt ? confirm(state.zh, ...prompts[prompt], confirmPrompt, true) : null);
 }
 // src/ui-vocabulary.ts
 function vocabularyView(state, actions) {
@@ -2753,7 +2824,7 @@ async function start() {
 	scheme?.addEventListener("change", invalidate);
 	const locale = await $metrix.system("app.locale").catch(() => navigator.language);
 	if (!live) return;
-	state.zh = /^zh(?:$|-(?:hans|cn|sg)(?:-|$))/i.test(locale);
+	state.zh = /^zh(?:$|[-_](?:hans|cn|sg)(?:[-_]|$))/i.test(locale);
 	vocabulary.restore();
 	notes.restore();
 	if (settings.historyLimit !== void 0) notes.limit(settings.historyLimit);

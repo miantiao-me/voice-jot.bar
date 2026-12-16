@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { matchTerms } from "../src/vocabulary-match.ts";
 import { test } from "vite-plus/test";
+import { matchTerms } from "../src/vocabulary-match.ts";
 import {
   activeEntries,
   selectHotword,

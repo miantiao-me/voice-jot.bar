@@ -18,6 +18,7 @@ function queueOverlay(open: boolean) {
 }
 
 function level(samples: Float32Array) {
+  if (samples.length === 0) return 0;
   let energy = 0;
   for (const sample of samples) energy += sample * sample;
   return Math.min(1, Math.sqrt(energy / samples.length) * 8);

@@ -85,7 +85,7 @@ export function vocabularyEditor(state: ViewState, actions: Actions, draft: Draf
           label: entries,
           autoFocus: personal,
           value: draft.raw,
-          fontFamily: "monospace",
+          font: "monospace",
           lineHeight: 1.5,
           height: personal ? 202 : 158,
           placeholder: t("Metrix.Bar\nGitHub", "星河智联\n林晓枫"),
@@ -118,6 +118,6 @@ export function vocabularyEditor(state: ViewState, actions: Actions, draft: Draf
       h("Spacer"),
       button(t("Save", "保存"), () => save(), { icon: "check-line", primary: true }),
     ),
-    prompt ? confirm(state.zh, ...prompts[prompt], confirmPrompt) : null,
+    prompt ? confirm(state.zh, ...prompts[prompt], confirmPrompt, true) : null,
   );
 }

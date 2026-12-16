@@ -129,4 +129,4 @@ AI 纠错**默认关闭**。如需使用，在设置中填写 OpenAI 兼容的**
 
 ## 许可证
 
-[Apache-2.0](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+[Apache-2.0](LICENSE)

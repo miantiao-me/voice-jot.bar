@@ -3,8 +3,8 @@ import {
   type OnlineRecognizer,
 } from "https://esm.sh/@sherpaw/asr@0.3.0?bundle&target=es2022";
 import createModule from "https://esm.sh/@sherpaw/asr@0.3.0/dist/asr-B3QtWJoU.js?bundle&target=es2022";
-import type { Entry } from "./vocabulary.ts";
 import { loadAssets, type AssetOptions } from "./assets.ts";
+import type { Entry } from "./vocabulary.ts";
 
 interface PrepareOptions extends AssetOptions {
   hotwords: Pick<Entry, "word" | "weight">[];

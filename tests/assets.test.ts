@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test, vi } from "vite-plus/test";
 import { loadAssets } from "../src/assets.ts";
 
 vi.mock("https://esm.sh/hash-wasm@4.12.0/dist/sha256.umd.min.js?bundle&target=es2022", () => ({
-  sha256: vi.fn(),
+  sha256: vi.fn<(bytes: Uint8Array) => Promise<string>>(),
 }));
 
 vi.mock("../src/assets-sources.ts", async (original) => {
@@ -32,7 +32,11 @@ const metadata = JSON.stringify({
   ],
   remote_package_size: 169227953,
 });
-const options = { zh: true, signal: new AbortController().signal, progress: vi.fn() };
+const options = {
+  zh: true,
+  signal: new AbortController().signal,
+  progress: vi.fn<(value: number) => void>(),
+};
 const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const cache = new Map<string, ArrayBuffer>();
 const hash = vi.mocked(sha256);

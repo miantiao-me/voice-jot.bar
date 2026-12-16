@@ -1,44 +1,54 @@
 import { beforeEach, afterEach, expect, test, vi } from "vite-plus/test";
-import type { Node } from "../src/ui.ts";
-import { correct, extractTerms } from "../src/correction.ts";
-import { noteTime } from "../src/notes.ts";
-import { adaptWeights, suggestedTerms } from "../src/learning.ts";
 import { prepare } from "../src/asr.ts";
+import { correct, extractTerms } from "../src/correction.ts";
+import { adaptWeights, suggestedTerms } from "../src/learning.ts";
+import { noteTime } from "../src/notes.ts";
+import type { Node } from "../src/ui.ts";
 
 vi.mock("../src/asr.ts", () => ({
-  prepare: vi.fn(async () => {}),
-  openStream: () => ({ push: () => "星河", finish: () => "星河制联", close: vi.fn() }),
+  prepare: vi.fn<() => Promise<void>>(async () => {}),
+  openStream: () => ({
+    push: () => "星河",
+    finish: () => "星河制联",
+    close: vi.fn<() => void>(),
+  }),
 }));
-vi.mock("../src/correction.ts", () => ({ correct: vi.fn(), extractTerms: vi.fn() }));
+vi.mock("../src/correction.ts", () => ({
+  correct: vi.fn<(...args: unknown[]) => Promise<string>>(),
+  extractTerms: vi.fn<(...args: unknown[]) => Promise<string>>(),
+}));
 
 let board: typeof import("../src/index.ts");
 let stored: Map<string, string>;
 let stop: () => void;
-const invalidate = vi.fn();
+const invalidate = vi.fn<() => void>();
+const toast = vi.fn<(message: string) => void>();
 const calls: string[] = [];
 const written: string[] = [];
-const system = vi.fn(async (command: string, args?: { text?: string }) => {
-  calls.push(command);
-  switch (command) {
-    case "app.locale":
-      return "zh-SG";
-    case "input.captureTarget":
-      return "field";
-    case "microphone.start":
-      return "rec";
-    case "microphone.read":
-      return new Promise((resolve) => {
-        stop = () => resolve(null);
-      });
-    case "microphone.stop":
-    case "microphone.cancel":
-      stop?.();
-      return;
-    case "input.insertText":
-      written.push(args!.text!);
-      return;
-  }
-});
+const system = vi.fn<(command: string, args?: { text?: string }) => Promise<unknown>>(
+  async (command: string, args?: { text?: string }) => {
+    calls.push(command);
+    switch (command) {
+      case "app.locale":
+        return "zh-SG";
+      case "input.captureTarget":
+        return "field";
+      case "microphone.start":
+        return "rec";
+      case "microphone.read":
+        return new Promise((resolve) => {
+          stop = () => resolve(null);
+        });
+      case "microphone.stop":
+      case "microphone.cancel":
+        stop?.();
+        return;
+      case "input.insertText":
+        written.push(args!.text!);
+        return;
+    }
+  },
+);
 
 function find(node: Node, label: string): Node | undefined {
   if (node.props.label === label) return node;
@@ -86,11 +96,12 @@ beforeEach(async () => {
     system,
     invalidate,
     secret: () => "test",
-    toast: vi.fn(),
+    toast,
   });
   await launch();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await board.event("lifecycle", { type: "stop" });
   vi.unstubAllGlobals();
 });
@@ -206,7 +217,7 @@ test("revocation discards a pending read without inserting", async () => {
 });
 
 test("an unavailable click-through overlay never opens a focusable window", async () => {
-  const open = vi.fn();
+  const open = vi.fn<() => Promise<void>>();
   Object.assign($metrix, {
     overlay: { open },
     caniuse: async (name: string) => name !== "overlay.clickThrough",
@@ -217,7 +228,7 @@ test("an unavailable click-through overlay never opens a focusable window", asyn
 });
 
 test("a rejected write is never retried or copied automatically", async () => {
-  const copy = vi.fn(async () => {});
+  const copy = vi.fn<(text: string) => Promise<void>>(async () => {});
   vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
   const original = system.getMockImplementation()!;
   system.mockImplementation(async (command, args) => {
@@ -316,8 +327,8 @@ test("an outdated Undo button cannot remove a later hotword", async () => {
 
 test("cancellation closes the overlay before a delayed recognition task finishes", async () => {
   const pending = Promise.withResolvers<void>();
-  const open = vi.fn(async () => {});
-  const close = vi.fn(async () => {});
+  const open = vi.fn<() => Promise<void>>(async () => {});
+  const close = vi.fn<() => Promise<void>>(async () => {});
   Object.assign($metrix, { overlay: { open, close } });
   await ready();
   vi.mocked(prepare).mockReturnValueOnce(pending.promise);
@@ -334,8 +345,8 @@ test("cancellation closes the overlay before a delayed recognition task finishes
 
 test("stopping while a shortcut is registering still unregisters it", async () => {
   const registration = Promise.withResolvers<void>();
-  const registerHoldShortcut = vi.fn(() => registration.promise);
-  const unregisterShortcut = vi.fn(async () => {});
+  const registerHoldShortcut = vi.fn<() => Promise<void>>(() => registration.promise);
+  const unregisterShortcut = vi.fn<(shortcut: string) => Promise<void>>(async () => {});
   Object.assign($metrix, { registerHoldShortcut, unregisterShortcut });
   const changing = board.event("inputs-changed", { inputs: { shortcut: "Ctrl+M" } });
   await vi.waitFor(() => expect(registerHoldShortcut).toHaveBeenCalledWith("Ctrl+M"));
@@ -416,12 +427,19 @@ test("a key release cannot stop a panel recording", async () => {
   expect(written).toEqual([]);
 });
 
+function allNodes(node: Node): Node[] {
+  return [node, ...node.children.flatMap(allNodes)];
+}
+
 function dialogAction(node: Node, action: number): boolean {
-  if (node.type === "AlertDialog" && typeof node.props.onAction === "function") {
-    node.props.onAction(action);
-    return true;
-  }
-  return node.children.some((child) => dialogAction(child, action));
+  const dialog = allNodes(node).find((n) => n.type === "DialogBase");
+  if (!dialog) return false;
+  const buttons = allNodes(dialog).filter((n) => n.type === "ButtonBase");
+  // Cancel is on the left (autoFocus), confirm action is on the right.
+  const target = action === 0 ? buttons[1] : buttons[0];
+  if (typeof target?.props.onClick !== "function") return false;
+  target.props.onClick();
+  return true;
 }
 
 test("system accessibility is checked separately from dashboard permission on each panel open", async () => {
@@ -520,8 +538,8 @@ test("suggestions ignore existing aliases, and frequency only boosts known Chine
 
 test("a released hold dismisses its overlay before the recognition engine finishes", async () => {
   const pending = Promise.withResolvers<void>();
-  const close = vi.fn(async () => {});
-  const open = vi.fn(async () => {});
+  const close = vi.fn<() => Promise<void>>(async () => {});
+  const open = vi.fn<() => Promise<void>>(async () => {});
   Object.assign($metrix, { overlay: { open, close } });
   await ready();
   vi.mocked(prepare).mockReturnValueOnce(pending.promise);
@@ -650,4 +668,101 @@ test("changing settings invalidates immediately and exits detail if its note is 
   expect(JSON.stringify(board.render().panel)).toContain("Newest");
   expect(JSON.stringify(board.render().panel)).not.toContain("Older");
   expect(JSON.stringify(board.render().panel)).toContain("AI 纠错");
+});
+
+test("empty audio frames write zero instead of NaN into state.levels", async () => {
+  const { transcribe } = await import("../src/recording.ts");
+  const original = system.getMockImplementation()!;
+  let reads = 0;
+  system.mockImplementation(async (command, args) => {
+    if (command === "microphone.read") {
+      reads++;
+      return reads === 1 ? new ArrayBuffer(0) : null;
+    }
+    return original(command, args);
+  });
+  try {
+    const state = {
+      zh: true,
+      progress: 0,
+      levels: [] as number[],
+      text: "",
+      notice: "",
+      shortcut: "",
+      shortcutError: false,
+      microphone: true,
+      insertion: "ready" as const,
+      notes: [],
+      limit: 100,
+      correction: false,
+      personal: [],
+      groups: [],
+      selection: null,
+      page: { kind: "home" as const },
+    };
+    await transcribe(
+      state,
+      "rec",
+      {
+        controller: new AbortController(),
+        overlay: new AbortController(),
+        shortcut: false,
+        hotwords: [],
+      },
+      () => {},
+    );
+    expect(state.levels).toEqual([0]);
+    expect(state.levels.every((value) => Number.isFinite(value))).toBe(true);
+  } finally {
+    system.mockImplementation(original);
+  }
+});
+
+test("matchMedia listener attaches on start, invalidates on change, and detaches on stop", async () => {
+  let onChange: (() => void) | undefined;
+  const addEventListener = vi.fn<(type: string, cb: () => void) => void>((_, cb) => {
+    onChange = cb;
+  });
+  const removeEventListener = vi.fn<(type: string, cb: () => void) => void>();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener,
+    removeEventListener,
+  }));
+  await launch();
+  expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+  invalidate.mockClear();
+  onChange?.();
+  expect(invalidate).toHaveBeenCalledOnce();
+  await board.event("lifecycle", { type: "stop" });
+  expect(removeEventListener).toHaveBeenCalledWith("change", onChange);
+});
+
+test("localStorage failures surface a toast without breaking dictation", async () => {
+  vi.stubGlobal("localStorage", {
+    getItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("quota");
+    },
+    removeItem: () => {
+      throw new Error("denied");
+    },
+  });
+  await launch();
+  expect(toast).toHaveBeenCalled();
+  await record();
+  await vi.waitFor(() => expect(written).toEqual(["星河制联"]));
+});
+
+test("recording automatically stops at the 290-second safety deadline", async () => {
+  vi.useFakeTimers();
+  await ready();
+  click("开始");
+  await vi.waitFor(() => expect(calls).toContain("microphone.read"));
+  expect(calls).not.toContain("microphone.stop");
+  await vi.advanceTimersByTimeAsync(290_000);
+  expect(calls).toContain("microphone.stop");
+  await vi.waitFor(() => expect(find(board.render().panel, "开始")).toBeDefined());
 });

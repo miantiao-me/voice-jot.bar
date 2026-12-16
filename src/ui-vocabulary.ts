@@ -1,3 +1,4 @@
+import { vocabularyEditor } from "./ui-vocabulary-editor.ts";
 import {
   body,
   button,
@@ -15,7 +16,6 @@ import {
   tool,
   translate,
 } from "./ui.ts";
-import { vocabularyEditor } from "./ui-vocabulary-editor.ts";
 import type { Actions, ViewState } from "./view-model.ts";
 import { PERSONAL_INDEX } from "./vocabulary-store.ts";
 import type { Entry } from "./vocabulary.ts";

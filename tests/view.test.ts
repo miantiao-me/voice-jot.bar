@@ -1,7 +1,11 @@
-import { view } from "../src/view.ts";
-import { expect, test, vi } from "vite-plus/test";
-import type { Actions, ViewState } from "../src/view-model.ts";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import type { Node } from "../src/ui.ts";
+import type { Actions, ViewState } from "../src/view-model.ts";
+import { view } from "../src/view.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function all(root: Node): Node[] {
   return [root, ...root.children.flatMap(all)];
@@ -17,8 +21,54 @@ function click(root: Node, label: string) {
 }
 
 function shortcut(root: Node, key: string) {
-  const keys = all(root).find((n) => n.props.shortcuts)?.props.shortcuts as Record<string, unknown>;
+  const keys = all(root).find((n) => {
+    const map = n.props.shortcuts as Record<string, unknown> | undefined;
+    return map && key in map;
+  })?.props.shortcuts as Record<string, unknown>;
   invoke(keys[key]);
+}
+
+function dialogNode(root: Node): Node {
+  const node = all(root).find((n) => n.type === "DialogBase");
+  if (!node) throw new Error("Missing DialogBase");
+  return node;
+}
+
+function dialogButtons(dialog: Node): Node[] {
+  return all(dialog).filter((n) => n.type === "ButtonBase");
+}
+
+function dismissDialog(dialog: Node) {
+  invoke(dialog.props.onOpenChange, false);
+}
+
+function confirmDialog(dialog: Node) {
+  const buttons = dialogButtons(dialog);
+  invoke(buttons[1]?.props.onClick);
+}
+
+function cancelDialog(dialog: Node) {
+  const buttons = dialogButtons(dialog);
+  invoke(buttons[0]?.props.onClick);
+}
+
+function assertButtonContracts(root: Node): number {
+  const buttons = all(root).filter((n) => n.type === "ButtonBase");
+  const textButtons = buttons.filter((button) => all(button).some((n) => n.type === "Text"));
+  const iconButtons = buttons.filter((button) => !all(button).some((n) => n.type === "Text"));
+  for (const button of buttons) {
+    expect(button.props.label).toBeTruthy();
+    expect(button.props.focusRingColor).toBe("focus");
+    expect(button.props.hover).not.toEqual(button.props.pressed);
+  }
+  for (const button of textButtons) {
+    expect(button.props.tooltip).toBeUndefined();
+  }
+  for (const button of iconButtons) {
+    expect(typeof button.props.tooltip).toBe("string");
+    expect(String(button.props.tooltip).length).toBeGreaterThan(0);
+  }
+  return buttons.length;
 }
 
 function fixture(changes: Partial<ViewState> = {}) {
@@ -44,36 +94,36 @@ function fixture(changes: Partial<ViewState> = {}) {
     ...changes,
   };
   const actions = {
-    prepare: vi.fn(),
-    toggle: vi.fn(),
-    cancel: vi.fn(),
-    copy: vi.fn(),
-    access: vi.fn(),
-    openNote: vi.fn(),
-    learn: vi.fn(),
-    extract: vi.fn(),
-    toggleSuggestion: vi.fn(),
-    dismissLearning: vi.fn(),
-    accept: vi.fn(),
-    clearTranscript: vi.fn(),
-    clearHistory: vi.fn(),
-    deleteNote: vi.fn(),
+    prepare: vi.fn<Actions["prepare"]>(),
+    toggle: vi.fn<Actions["toggle"]>(),
+    cancel: vi.fn<Actions["cancel"]>(),
+    copy: vi.fn<Actions["copy"]>(),
+    access: vi.fn<Actions["access"]>(),
+    openNote: vi.fn<Actions["openNote"]>(),
+    learn: vi.fn<Actions["learn"]>(),
+    extract: vi.fn<Actions["extract"]>(),
+    toggleSuggestion: vi.fn<Actions["toggleSuggestion"]>(),
+    dismissLearning: vi.fn<Actions["dismissLearning"]>(),
+    accept: vi.fn<Actions["accept"]>(),
+    clearTranscript: vi.fn<Actions["clearTranscript"]>(),
+    clearHistory: vi.fn<Actions["clearHistory"]>(),
+    deleteNote: vi.fn<Actions["deleteNote"]>(),
     setNoteQuery(query) {
       state.noteQuery = query;
     },
     setGroupQuery(query) {
       state.groupQuery = query;
     },
-    settings: vi.fn(),
+    settings: vi.fn<Actions["settings"]>(),
     navigate(page) {
       state.page = page;
     },
-    undo: vi.fn(),
-    invalidate: vi.fn(),
-    deleteGroup: vi.fn(() => true),
-    updateGroup: vi.fn(),
-    entries: vi.fn(() => "Metrix.Bar"),
-    save: vi.fn(() => true),
+    undo: vi.fn<Actions["undo"]>(),
+    invalidate: vi.fn<Actions["invalidate"]>(),
+    deleteGroup: vi.fn<Actions["deleteGroup"]>(() => true),
+    updateGroup: vi.fn<Actions["updateGroup"]>(),
+    entries: vi.fn<Actions["entries"]>(() => "Metrix.Bar"),
+    save: vi.fn<Actions["save"]>(() => true),
   } satisfies Actions;
   const render = (dark = false) => view(state, actions, dark);
   const panel = () => render().panel;
@@ -164,8 +214,8 @@ test("only the held overlay shows live speech and disappears on release", () => 
   expect(render().overlay).not.toEqual(silent);
 });
 
-test("results are selectable, copy on request and clear only after confirmation", () => {
-  const { state, actions, press, panel, find } = fixture({
+test("results are selectable, copy on request and clear only after custom DialogBase confirmation", () => {
+  const { state, actions, press, panel } = fixture({
     text: "测试文本".repeat(600),
     zh: true,
   });
@@ -173,13 +223,46 @@ test("results are selectable, copy on request and clear only after confirmation"
   press("复制");
   expect(actions.copy).toHaveBeenCalledOnce();
   press("清空");
-  const prompt = find("AlertDialog");
-  expect(prompt.buttons).toEqual(["清空", "取消"]);
-  invoke(prompt.onDismiss);
+  const dialog = dialogNode(panel());
+  const parts = all(dialog)
+    .filter((n) => n.type === "Part")
+    .map((n) => n.props.name);
+  expect(parts).toEqual(["backdrop", "panel"]);
+  const buttons = dialogButtons(dialog);
+  expect(buttons.map((b) => b.props.label)).toEqual(["取消", "清空"]);
+  expect(buttons[0]?.props.autoFocus).toBe(true);
+  expect(buttons[1]?.props.background).toBe("danger");
+  assertButtonContracts(panel());
+  dismissDialog(dialog);
   expect(actions.clearTranscript).not.toHaveBeenCalled();
+
+  // Escape also cancels the confirmation dialog.
   press("清空");
-  invoke(find("AlertDialog").onAction, 0);
+  shortcut(dialogNode(panel()), "Escape");
+  expect(actions.clearTranscript).not.toHaveBeenCalled();
+
+  press("清空");
+  confirmDialog(dialogNode(panel()));
   expect(actions.clearTranscript).toHaveBeenCalledOnce();
+});
+
+test("consent confirmation uses accent primary tone while destructive prompts use danger tone", () => {
+  const { panel, actions } = fixture({
+    page: {
+      kind: "consent",
+      origin: { kind: "home" },
+      provider: "example.com",
+      samples: ["Sample"],
+    },
+  });
+  const dialog = dialogNode(panel());
+  const buttons = dialogButtons(dialog);
+  expect(buttons.map((b) => b.props.label)).toEqual(["Cancel", "Extract"]);
+  expect(buttons[0]?.props.autoFocus).toBe(true);
+  expect(buttons[1]?.props.background).toBe("accent");
+  assertButtonContracts(panel());
+  cancelDialog(dialog);
+  expect(actions.dismissLearning).toHaveBeenCalledOnce();
 });
 
 test("only new hotwords offer Undo beside the selection", () => {
@@ -188,23 +271,29 @@ test("only new hotwords offer Undo beside the selection", () => {
   state.selection = { status: "added", entry: { word: "Sample", weight: 2, aliases: [] } };
   click(render(true).selectionPopover!, "撤销");
   expect(actions.undo).toHaveBeenCalledOnce();
-  for (const selection of ["exists", "undone", "failed"] as const) {
+  for (const selection of ["exists", "undone"] as const) {
     state.selection =
       selection === "exists" ? { status: selection, word: "Sample" } : { status: selection };
     const pop = render().selectionPopover!;
     expect(all(pop).some((n) => n.props.onClick)).toBe(false);
-    if (selection === "failed") expect(JSON.stringify(pop)).not.toContain("Sample");
   }
+  state.selection = { status: "failed" };
+  const failedPop = render().selectionPopover!;
+  expect(all(failedPop).some((n) => n.props.onClick)).toBe(false);
+  expect(JSON.stringify(failedPop)).not.toContain("Sample");
 });
 
-test("industry switches and editors use original indices, with groups.length for a new group", () => {
+test("industry switches and editors use original indices, standard monospace font and groups.length for new group", () => {
   const { state, actions, press, panel, find } = fixture();
   press("Vocabulary");
   invoke(find("SwitchBase").onChange, true);
   expect(actions.updateGroup).toHaveBeenCalledWith(0, true);
   press("Edit Design");
   expect(actions.entries).toHaveBeenCalledWith(0);
-  invoke(find("TextAreaBase").onChange, "SVG\nUI | 2 | u i");
+  const editorField = find("TextAreaBase");
+  expect(editorField.font).toBe("monospace");
+  expect(editorField.fontFamily).toBeUndefined();
+  invoke(editorField.onChange, "SVG\nUI | 2 | u i");
   shortcut(panel(), "CmdOrCtrl+Enter");
   expect(actions.save).toHaveBeenCalledWith(0, "Design", "SVG\nUI | 2 | u i");
   press("New Group");
@@ -240,21 +329,21 @@ test("the personal draft survives theme changes, a recording and rejected saves"
   expect(actions.save).toHaveBeenCalledWith(-1, "", raw);
   expect(find("TextAreaBase").value).toBe(raw);
   shortcut(panel(), "Escape");
-  invoke(find("AlertDialog").onAction, 1);
+  cancelDialog(dialogNode(panel()));
   expect(find("TextAreaBase").value).toBe(raw);
   press("保存");
   expect(actions.save).toHaveBeenCalledTimes(2);
 });
 
 test("an open draft cannot silently overwrite a hotword added from another app", () => {
-  const { actions, press, find } = fixture();
+  const { actions, press, find, panel } = fixture();
   press("Vocabulary");
   press("Personal Hotwords");
   invoke(find("TextAreaBase").onChange, "Metrix.Bar\nGitHub");
   actions.entries.mockReturnValue("Metrix.Bar\nNew hotword");
   press("Save");
   expect(actions.save).not.toHaveBeenCalled();
-  invoke(find("AlertDialog").onDismiss);
+  dismissDialog(dialogNode(panel()));
   expect(find("TextAreaBase").value).toContain("GitHub");
 });
 
@@ -264,51 +353,68 @@ test("emptying a vocabulary and discarding an edit require separate confirmation
   press("Edit Design");
   invoke(find("TextAreaBase").onChange, "");
   press("Save");
-  expect(find("AlertDialog").buttons).toEqual(["Clear", "Cancel"]);
-  invoke(find("AlertDialog").onDismiss);
+  expect(dialogButtons(dialogNode(panel())).map((b) => b.props.label)).toEqual(["Cancel", "Clear"]);
+  dismissDialog(dialogNode(panel()));
   expect(actions.save).not.toHaveBeenCalled();
   shortcut(panel(), "Escape");
-  expect(find("AlertDialog").buttons).toEqual(["Discard", "Cancel"]);
-  invoke(find("AlertDialog").onAction, 0);
+  expect(dialogButtons(dialogNode(panel())).map((b) => b.props.label)).toEqual([
+    "Cancel",
+    "Discard",
+  ]);
+  confirmDialog(dialogNode(panel()));
   press("Edit Design");
   expect(find("TextAreaBase").value).toBe("Metrix.Bar");
 });
 
 test("deleting an existing group requires confirmation", () => {
-  const { actions, press, find } = fixture();
+  const { actions, press, panel } = fixture();
   press("Vocabulary");
   press("Edit Design");
   press("Delete Group");
-  invoke(find("AlertDialog").onDismiss);
+  dismissDialog(dialogNode(panel()));
   expect(actions.deleteGroup).not.toHaveBeenCalled();
   press("Delete Group");
-  invoke(find("AlertDialog").onAction, 0);
+  confirmDialog(dialogNode(panel()));
   expect(actions.deleteGroup).toHaveBeenCalledWith(0);
 });
 
 test("an old dialog cannot confirm a different destructive action", () => {
-  const { actions, press, find } = fixture();
+  const { actions, press, find, panel } = fixture();
   press("Vocabulary");
   press("Edit Design");
   invoke(find("TextAreaBase").onChange, "");
   press("Save");
-  const clear = find("AlertDialog");
-  invoke(clear.onDismiss);
+  const clear = dialogNode(panel());
+  dismissDialog(clear);
   press("Delete Group");
-  invoke(clear.onAction, 0);
+  confirmDialog(clear);
   expect(actions.deleteGroup).not.toHaveBeenCalled();
   expect(actions.save).not.toHaveBeenCalled();
-  expect(find("AlertDialog").buttons).toEqual(["Delete", "Cancel"]);
+  expect(dialogButtons(dialogNode(panel())).map((b) => b.props.label)).toEqual([
+    "Cancel",
+    "Delete",
+  ]);
 });
 
-test("the displayed shortcut opens settings and explains where the result will go", () => {
-  const { state, actions, press, panel } = fixture({ shortcut: "RightCtrl" });
-  expect(JSON.stringify(panel())).toContain("Right Ctrl");
+test("the displayed shortcut adapts to host platform, opens settings and explains where the result will go", () => {
+  vi.stubGlobal("$metrix", { platform: "darwin" });
+  const { state, actions, press, panel } = fixture({ shortcut: "CmdOrCtrl+RightAlt" });
+  expect(JSON.stringify(panel())).toContain('"text":"⌘"');
+  expect(JSON.stringify(panel())).toContain('"text":"Right Option"');
   expect(JSON.stringify(panel())).toContain("Release to insert");
   press("Change dictation key");
   expect(actions.settings).toHaveBeenCalledWith("inputs");
-  state.insertion = "disabled";
+
+  vi.stubGlobal("$metrix", { platform: "windows" });
+  expect(JSON.stringify(panel())).toContain('"text":"Ctrl"');
+  expect(JSON.stringify(panel())).toContain('"text":"Right Alt"');
+
+  vi.stubGlobal("$metrix", { platform: "linux" });
   state.zh = true;
+  expect(JSON.stringify(panel())).toContain('"text":"Ctrl"');
+  expect(JSON.stringify(panel())).toContain('"text":"右 Alt"');
+
+  state.insertion = "disabled";
   state.shortcut = "Fn";
   expect(JSON.stringify(panel())).toContain("Fn / 地球键");
   expect(JSON.stringify(panel())).toContain("在这里复制");
@@ -337,18 +443,22 @@ test("record button keeps its text and live captions wrap without losing earlier
   expect(all(overlay).some((node) => node.type === "Scroll" && node.props.followEnd)).toBe(true);
 });
 
-test("text controls retain labels and focus affordances without duplicate tooltips", () => {
-  const { panel, state } = fixture();
+test("all ButtonBase controls retain labels, focus affordances and icon-only tooltips", () => {
+  const { panel, state } = fixture({
+    notes: [
+      { at: 1000, text: "First", outcome: "manual" },
+      { at: 2000, text: "Second", outcome: "inserted" },
+    ],
+  });
   for (const phase of ["ready", "listening"] as const) {
     state.phase = phase;
-    const buttons = all(panel()).filter((n) => n.type === "ButtonBase");
-    for (const button of buttons) {
-      expect(button.props.label).toBeTruthy();
-      expect(button.props.focusRingColor).toBe("focus");
-      if (all(button).some((n) => n.type === "Text")) expect(button.props.tooltip).toBeUndefined();
-      expect(button.props.hover).not.toEqual(button.props.pressed);
-    }
+    expect(assertButtonContracts(panel())).toBeGreaterThan(0);
   }
+  state.phase = "ready";
+  state.page = { kind: "detail", note: state.notes[0] };
+  expect(assertButtonContracts(panel())).toBeGreaterThan(0);
+  state.page = { kind: "vocabulary" };
+  expect(assertButtonContracts(panel())).toBeGreaterThan(0);
 });
 
 test("group search matches aliases and keeps the original target for editing and switching", () => {
@@ -409,7 +519,7 @@ test("personal hotwords can be located by alias even without industry groups", (
   expect(find("TextAreaBase").value).toBe("Metrix.Bar");
 });
 
-test("history uses one copy action per note and keeps outcome metadata accessible", () => {
+test("history uses one copy action per note, tabular detail time, and icon-only tooltips", () => {
   const notes = (["unwritten", "manual", "inserted"] as const).map((outcome, i) => ({
     at: 1000 + i,
     text: "Entry " + i,
@@ -434,20 +544,19 @@ test("history uses one copy action per note and keeps outcome metadata accessibl
       .join(" "),
   ).not.toMatch(/Ready to copy|Record here to copy/);
   expect(items.filter((item) => item.type === "Divider")).toHaveLength(1);
-  expect(items.filter((item) => item.props.tooltip).map((item) => item.props.label)).toEqual([
-    "Privacy Settings",
-    "Clear history",
-  ]);
+  assertButtonContracts(panel());
   press("Copy");
   expect(actions.copy).toHaveBeenCalledWith(notes[0].text);
   expect(actions.openNote).not.toHaveBeenCalled();
   invoke(rows[1].props.onClick);
   expect(actions.openNote).toHaveBeenCalledWith(notes[1]);
   state.page = { kind: "detail", note: notes[1] };
-  expect(all(panel()).some((item) => String(item.props.text).includes("Panel recording"))).toBe(
-    true,
+  const detailMeta = all(panel()).find((item) =>
+    String(item.props.text).includes("Panel recording"),
   );
-  expect(all(panel()).some((item) => item.props.tooltip)).toBe(false);
+  expect(detailMeta).toBeDefined();
+  expect(detailMeta?.props.fontFeatures).toBe("tnum");
+  assertButtonContracts(panel());
 });
 
 test("disabling history keeps access to insertion settings and correction disclosure", () => {

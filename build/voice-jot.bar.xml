@@ -1,4 +1,4 @@
-<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.1"
+<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.2"
   description="Dictate in English and Chinese with on-device speech recognition and personal vocabulary."
   category="productivity" icon="ri:mic-line" keep-alive="true" overlay="true" open-mode="flyout" material="solid"
   homepage="https://github.com/miantiao-me/voice-jot.bar" license="Apache-2.0">
@@ -67,6 +67,13 @@
       <locale lang="zh-Hans" title="添加热词" />
     </action>
   </selection-actions>
+  <docs>1. Open Voice Jot and download the on-device speech model (~183 MB) once for offline English and Chinese dictation.
+2. Open Privacy (shield icon) and allow Microphone access, then click Record in the panel to dictate and copy.
+3. To dictate into other apps, set a Hold to talk shortcut in Settings (Plus), allow Text Insertion, hold to speak, and release to insert.
+    <locale lang="zh-Hans">1. 打开声笺并下载一次本机语音模型（约 183 MB），之后即可离线听写中英文。
+2. 点击顶栏盾牌图标进入「隐私」允许麦克风权限，即可在面板点击「录音」听写并复制结果。
+3. 如需在其他应用中边说边写，请在设置中配置「按住说话」快捷键（需要 Plus）并允许写入文本，按住说话、松开即输。</locale>
+  </docs>
   <script apis="app clipboard localStorage shortcut match-media caches crypto" workload="compute"><![CDATA[
 __WORKER__
 ]]></script>

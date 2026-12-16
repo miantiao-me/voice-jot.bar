@@ -129,4 +129,4 @@ AI correction is **off by default**. To enable it, configure an OpenAI-compatibl
 
 ## License
 
-[Apache-2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Apache-2.0](LICENSE)
