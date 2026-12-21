@@ -20,7 +20,7 @@ Dictate in English and Chinese directly on your device with [Metrix.Bar](https:/
 
 ## Install and get started
 
-Requires **Metrix.Bar 0.5.0 or later**.
+Requires **Metrix.Bar 0.6.0 or later**.
 
 1. Download [voice-jot.bar](dist/voice-jot.bar?raw=1) and import it into [Metrix.Bar](https://metrix.bar/).
 2. Open **Voice Jot** from the menu bar and choose **Download Model · 169 MB**. The speech model and engine total about 183 MB. Once cached, speech recognition works completely offline.

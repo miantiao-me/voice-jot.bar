@@ -20,7 +20,7 @@
 
 ## 安装与开始听写
 
-需要 **Metrix.Bar 0.5.0 或更高版本**。
+需要 **Metrix.Bar 0.6.0 或更高版本**。
 
 1. 下载 [voice-jot.bar](dist/voice-jot.bar?raw=1)，在 [Metrix.Bar](https://metrix.bar/) 中导入。
 2. 从菜单栏打开「声笺」，点「下载模型 · 169 MB」。语音模型与识别引擎合计约 183 MB，缓存完成后可完全离线识别。

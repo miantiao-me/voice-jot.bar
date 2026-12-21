@@ -1,4 +1,4 @@
-<bar protocol-version="0" min-app-version="0.5.0" id="dictation" title="Voice Jot" version="0.5.2"
+<bar protocol-version="0" min-app-version="0.6.0" id="dictation" title="Voice Jot" version="0.5.3"
   description="Dictate in English and Chinese with on-device speech recognition and personal vocabulary."
   category="productivity" icon="ri:mic-line" keep-alive="true" overlay="true" open-mode="flyout" material="solid"
   homepage="https://github.com/miantiao-me/voice-jot.bar" license="Apache-2.0">
