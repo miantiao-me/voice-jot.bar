@@ -41,10 +41,10 @@ function prepare(state: ViewState, actions: Actions) {
   if (state.phase === "setup") {
     return center(
       "mic-line",
-      t("Hold to talk", "按住说话，松开输入"),
+      t("Offline dictation", "离线听写"),
       t(
-        "Download once to dictate in English and Chinese on this device, even offline.",
-        "下载一次，即可在本机离线识别中文和英文。",
+        "Download the model to dictate in English or Chinese on this device.",
+        "下载模型后，即可在本机识别中文和英文。",
       ),
       button(t("Download Model · 169 MB", "下载模型 · 169 MB"), () => actions.prepare(), {
         icon: "download-2-line",
@@ -244,7 +244,7 @@ export function view(state: ViewState, actions: Actions, dark: boolean) {
         minHeight: 0,
         alignItems: "center",
       },
-      h("Column", { ...body, maxWidth: 560 }, subview ?? main(state, actions)),
+      h("Column", { ...body, safeArea: true, maxWidth: 560 }, subview ?? main(state, actions)),
     ),
     ...(listening && state.holding && { overlay: overlay(state) }),
     ...(popover && { selectionPopover: popover }),

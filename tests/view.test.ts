@@ -53,6 +53,8 @@ function cancelDialog(dialog: Node) {
 }
 
 function assertButtonContracts(root: Node): number {
+  expect(root.props.safeArea).toBeUndefined();
+  expect(root.children[0]).toMatchObject({ type: "Column", props: { safeArea: true } });
   const buttons = all(root).filter((n) => n.type === "ButtonBase");
   const textButtons = buttons.filter((button) => all(button).some((n) => n.type === "Text"));
   const iconButtons = buttons.filter((button) => !all(button).some((n) => n.type === "Text"));

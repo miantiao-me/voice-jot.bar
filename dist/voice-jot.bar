@@ -1,4 +1,4 @@
-<bar protocol-version="0" min-app-version="0.6.0" id="dictation" title="Voice Jot" version="0.5.3"
+<bar protocol-version="0" min-app-version="0.6.0" id="dictation" title="Voice Jot" version="0.5.4"
   description="Dictate in English and Chinese with on-device speech recognition and personal vocabulary."
   category="productivity" icon="ri:mic-line" keep-alive="true" overlay="true" open-mode="flyout" material="solid"
   homepage="https://github.com/miantiao-me/voice-jot.bar" license="Apache-2.0">
@@ -2554,7 +2554,7 @@ function center(name, title, info, action) {
 }
 function prepare(state, actions) {
 	const t = translate(state.zh);
-	if (state.phase === "setup") return center("mic-line", t("Hold to talk", "按住说话，松开输入"), t("Download once to dictate in English and Chinese on this device, even offline.", "下载一次，即可在本机离线识别中文和英文。"), button(t("Download Model · 169 MB", "下载模型 · 169 MB"), () => actions.prepare(), {
+	if (state.phase === "setup") return center("mic-line", t("Offline dictation", "离线听写"), t("Download the model to dictate in English or Chinese on this device.", "下载模型后，即可在本机识别中文和英文。"), button(t("Download Model · 169 MB", "下载模型 · 169 MB"), () => actions.prepare(), {
 		icon: "download-2-line",
 		primary: true
 	}));
@@ -2686,6 +2686,7 @@ function view(state, actions, dark) {
 			alignItems: "center"
 		}, h("Column", {
 			...body,
+			safeArea: true,
 			maxWidth: 560
 		}, subview ?? main(state, actions))),
 		...listening && state.holding && { overlay: overlay(state) },
